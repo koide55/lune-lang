@@ -167,6 +167,8 @@ v0.1 でサポートするコマンド:
 - `:lang [en|ja]`: 診断メッセージと `:explain` の言語を切り替える（引数なしで現在の言語を表示）。
 - `:explain CODE [en|ja]`: 診断コードの詳解を表示する（`lune explain CODE` と同じ内容、`ERROR_DIAGNOSTICS_SPEC.md` §4.1）。言語を省略すると英語。`ja` で日本語の詳解を表示する。
 
+`Ctrl-C` は実行中の評価（または入力途中のブロック）だけを捨ててプロンプトに戻る。それまでの束縛は残り、評価の途中だった thunk は `unevaluated` に戻るので、次に force したときは最初から評価し直す。REPL の終了は `:quit` か `Ctrl-D`。
+
 ### 5.1 `:thunks` の表示
 
 各束縛は次のいずれかの状態で表示される（`LAZY_EVALUATION_SPEC.md` の thunk 状態に対応）。
