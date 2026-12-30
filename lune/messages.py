@@ -199,6 +199,7 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "`{missing}` is not defined yet; `{name}` will be checked once it is",
         "`{missing}` はまだ定義されていません。定義されたときに `{name}` を検査します",
     ),
+    "repl.interrupted": ("interrupted", "中断しました"),
     "repl.resolved": ("`{name}` is now checked: {type}", "`{name}` の検査が完了しました: {type}"),
     "hint.waiting-for": (
         "`{name}` is waiting for `{missing}` to be defined",

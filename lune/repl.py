@@ -536,39 +536,45 @@ def repl_main(stdin: TextIO, stdout: TextIO, stderr: TextIO, module_paths: Itera
     buffer: list[str] = []
 
     while True:
-        prompt = "... " if buffer else "lune> "
-        line = _read_line(prompt, stdin, stdout, line_editor)
-        if line == "":
-            stdout.write("\n")
-            return 0
-
-        if buffer:
-            if not line.strip():
-                source = "".join(buffer)
-                buffer.clear()
-            else:
-                buffer.append(line)
-                continue
-        else:
-            if wants_more(line):
-                buffer.append(line)
-                continue
-            source = line
-
         try:
-            filename = f"<repl:{input_index}>"
-            input_index += 1
-            source_map.add(filename, source)
-            result = session.submit(source, filename)
-            if result.kind == "empty":
-                continue
-            for warning in result.warnings:
-                stderr.write(format_diagnostic(warning, source_map, explain_hint=True) + "\n")
-            stdout.write(result.message + "\n")
-            if result.kind == "quit":
+            prompt = "... " if buffer else "lune> "
+            line = _read_line(prompt, stdin, stdout, line_editor)
+            if line == "":
+                stdout.write("\n")
                 return 0
-        except Exception as exc:
-            stderr.write(format_exception(exc, source_map, explain_hint=True) + "\n")
+
+            if buffer:
+                if not line.strip():
+                    source = "".join(buffer)
+                    buffer.clear()
+                else:
+                    buffer.append(line)
+                    continue
+            else:
+                if wants_more(line):
+                    buffer.append(line)
+                    continue
+                source = line
+
+            try:
+                filename = f"<repl:{input_index}>"
+                input_index += 1
+                source_map.add(filename, source)
+                result = session.submit(source, filename)
+                if result.kind == "empty":
+                    continue
+                for warning in result.warnings:
+                    stderr.write(format_diagnostic(warning, source_map, explain_hint=True) + "\n")
+                stdout.write(result.message + "\n")
+                if result.kind == "quit":
+                    return 0
+            except Exception as exc:
+                stderr.write(format_exception(exc, source_map, explain_hint=True) + "\n")
+        except KeyboardInterrupt:
+            # Ctrl-C abandons the current input, not the session: whatever was
+            # already bound stays bound. Leaving is :quit or Ctrl-D.
+            buffer.clear()
+            stderr.write("\n" + t("repl.interrupted") + "\n")
 
 
 def _declared_names(module: ast.ModuleFile) -> list[str]:

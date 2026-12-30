@@ -12,6 +12,7 @@ from unittest import mock
 from lune import __version__
 from lune.cli import main
 from lune.diagnostics import DiagnosticError, SourceMap, format_diagnostic, format_exception
+from lune.evaluator import LazyValue
 from lune.messages import set_language
 from lune.repl import ReplSession, repl_main, wants_more
 from lune.typechecker import LuneTypeError
@@ -191,6 +192,32 @@ def add(x: Int, y: Int): Int =
         self.assertEqual(code, 0)
         self.assertIn("3 : Int", stdout.getvalue())
         self.assertEqual(stderr.getvalue(), "")
+
+    def test_interrupt_abandons_the_input_but_keeps_the_session(self) -> None:
+        stdin = io.StringIO("let x = 41\nx\nx + 1\n:q\n")
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with mock.patch("lune.repl.format_value", side_effect=[KeyboardInterrupt, "42"]):
+            code = repl_main(stdin, stdout, stderr)
+        self.assertEqual(code, 0)
+        self.assertIn("42 : Int", stdout.getvalue())
+        self.assertEqual(stderr.getvalue(), "\ninterrupted\n")
+
+    def test_interrupt_leaves_the_thunk_unevaluated(self) -> None:
+        # Left "evaluating", the next force would be reported as RUN0005.
+        session = ReplSession()
+        session.submit("let x = 1 + 1")
+        with mock.patch("lune.evaluator.eval_expr", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                session.submit("x")
+        self.assertEqual(session.submit(":thunks x").message, "x : unevaluated")
+        self.assertEqual(session.submit("x").message, "2 : Int")
+
+    def test_interrupt_leaves_the_lazy_value_unevaluated(self) -> None:
+        compute = mock.Mock(side_effect=[KeyboardInterrupt, 7])
+        lazy = LazyValue(compute)
+        with self.assertRaises(KeyboardInterrupt):
+            lazy.force()
+        self.assertEqual(lazy.force(), 7)
 
 
 class ReplForwardReferenceTests(unittest.TestCase):

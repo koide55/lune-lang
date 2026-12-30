@@ -153,6 +153,12 @@ class Thunk:
             self.error = exc
             self.state = ThunkState.FAILED
             raise
+        except KeyboardInterrupt:
+            # Interrupted is not failed: forget the attempt so the next force
+            # starts over. Left EVALUATING, it would be reported as RUN0005.
+            if self.state == ThunkState.EVALUATING:
+                self.state = ThunkState.UNEVALUATED
+            raise
         finally:
             if _trace_hook is not None:
                 _trace_depth -= 1
@@ -199,6 +205,12 @@ class LazyValue:
         except Exception as exc:
             self.error = exc
             self.state = ThunkState.FAILED
+            raise
+        except KeyboardInterrupt:
+            # Interrupted is not failed: forget the attempt so the next force
+            # starts over. Left EVALUATING, it would be reported as RUN0005.
+            if self.state == ThunkState.EVALUATING:
+                self.state = ThunkState.UNEVALUATED
             raise
         finally:
             if _trace_hook is not None:
