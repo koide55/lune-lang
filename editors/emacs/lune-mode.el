@@ -17,6 +17,7 @@
 ;;
 ;;   C-c C-r  リージョンを評価
 ;;   C-c C-c  カーソル位置のトップレベルの宣言・式を評価 (リージョンがあればそれを)
+;;   C-c C-n  カーソル位置の宣言・式を評価して次へ進む (デモで 1 つずつ見せるとき)
 ;;   C-c C-b  バッファ全体を評価
 ;;   C-c C-t  カーソル位置の名前を :thunks で見る
 ;;   C-c C-k  評価を中断
@@ -121,6 +122,7 @@
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "C-c C-r") #'lune-eval-region)
     (define-key map (kbd "C-c C-c") #'lune-eval-dwim)
+    (define-key map (kbd "C-c C-n") #'lune-eval-and-next)
     (define-key map (kbd "C-c C-b") #'lune-eval-buffer)
     (define-key map (kbd "C-c C-t") #'lune-thunks)
     (define-key map (kbd "C-c C-k") #'lune-interrupt)
@@ -151,7 +153,7 @@
 (defvar-local lune--queue nil "評価を待っている入力。")
 (defvar-local lune--skip 0 "読み捨てる継続プロンプトの残り文字数。")
 (defvar-local lune--interrupted nil "中断を要求したら、それ以降の出力。")
-(defvar-local lune--echo nil "結果をエコーエリアにも出すなら、これまでの出力。")
+(defvar-local lune--echo nil "ソースからの評価なら、これまでの出力。")
 
 (defun lune--wants-more-p (line)
   "LINE のあとに REPL が続きの行を待つなら non-nil (repl.py の wants_more)。"
@@ -219,7 +221,8 @@
         (let ((lines (split-string (replace-regexp-in-string "^lune> " "" lune--echo)
                                    "\n" t)))
           (setq lune--echo nil)
-          (when lines
+          ;; REPL が見えていれば、同じものをエコーエリアには出さない。
+          (when (and lines (not (get-buffer-window buffer)))
             (message "%s" (string-join
                            (append (seq-take lines 8) (and (nthcdr 8 lines) '("…")))
                            "\n")))))))))
@@ -406,7 +409,7 @@ Dock から起動した Emacs の PATH では古い python3 が見つかるこ�
       (nreverse inputs))))
 
 (defun lune--eval (text)
-  "TEXT を REPL で評価し、結果を *lune* とエコーエリアに出す。"
+  "TEXT を REPL で評価する。結果は *lune* に、それが見えなければエコーエリアに出す。"
   (let ((inputs (or (lune--inputs text) (user-error "評価するものがありません")))
         (buffer (lune--start)))
     (display-buffer buffer)
@@ -439,6 +442,14 @@ Dock から起動した Emacs の PATH では古い python3 が見つかるこ�
                       (car (last chunks))
                       (user-error "評価するものがありません"))))
       (lune--eval (buffer-substring-no-properties (car chunk) (cdr chunk))))))
+
+(defun lune-eval-and-next ()
+  "カーソル位置の宣言か式を評価し、次の宣言か式へ進む。"
+  (interactive)
+  (let* ((chunks (seq-drop-while (lambda (c) (> (point) (cdr c))) (lune--chunks)))
+         (chunk (or (car chunks) (user-error "この先に評価するものはありません"))))
+    (lune--eval (buffer-substring-no-properties (car chunk) (cdr chunk)))
+    (goto-char (if (cdr chunks) (car (cadr chunks)) (point-max)))))
 
 (defun lune-thunks (name)
   "NAME がどこまで評価されたかを :thunks で見る。"
